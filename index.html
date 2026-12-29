@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tutoring schedule</title>
+<meta name="claude:search" content="A weekly timetable for a private tutor. Each tutoring is a block with the student, school year, price, phone and a paid check. Add blocks by clicking a time slot, drag them to another time or day, repeat them weekly and browse other weeks. Looks like a page of a school exercise book. Also: lesson planner, tutoring calendar.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#10152a);--ink:light-dark(#16204a,#eef1ff);--soft:light-dark(#56608a,#a9b3dc);
+--rule:light-dark(#cfdcf7,#2a3560);--half:light-dark(#eaf0fc,#1c2546);--today:light-dark(#f3f7ff,#171e3a);
+--blue:light-dark(#2347c5,#9db4ff);--onblue:light-dark(#fff,#10152a);--red:light-dark(#d92f45,#ff7c8b);
+--due:light-dark(#ffe36b,#ffd94a);--dueink:#2b2300;--paid:light-dark(#d5e2ff,#2c3f82);--paidink:light-dark(#16204a,#eef1ff);
+--h:64px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);font-weight:500}
+.btn:hover{background:var(--half)}
+.btn:disabled{opacity:.5;cursor:default}
+.main{background:var(--blue);color:var(--onblue);border-color:transparent}
+.main:hover{background:var(--blue);filter:brightness(1.1)}
+.danger{color:var(--red)}
+[hidden]{display:none!important}
+
+header{padding:16px 20px 12px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+h1{font-size:clamp(23px,3.4vw,34px);line-height:1.1;font-weight:600;margin:0;flex:1 1 auto}
+nav{display:flex;gap:6px}
+.sum{flex-basis:100%;margin:0;display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--soft);font-size:15px}
+.sum b{color:var(--ink);font-weight:600}
+.sum i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+
+#scroll{flex:1;overflow:auto;border-top:1px solid var(--rule);overscroll-behavior:contain}
+#grid{display:grid;grid-template-columns:58px repeat(7,minmax(120px,1fr));min-width:max-content;width:100%}
+.head{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--rule);padding:8px 6px;text-align:center;font-size:14px;color:var(--soft)}
+.head b{display:block;font-size:19px;line-height:1.2;color:var(--ink);font-weight:600}
+.head.now,.head.now b{color:var(--blue)}
+.corner{left:0;z-index:7}
+.times{position:sticky;left:0;z-index:4;background:var(--bg)}
+.corner,.times{border-right:2px solid var(--red)}
+.times span{position:absolute;right:8px;font-size:13px;color:var(--soft);transform:translateY(-50%)}
+.times span:first-child{transform:none}
+.col{position:relative;height:calc(var(--h)*14);border-right:1px solid var(--rule);cursor:pointer;
+background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(var(--half) 1px,transparent 1px);background-size:100% var(--h),100% calc(var(--h)/2)}
+.col.now{background-color:var(--today)}
+.slot{position:absolute;left:3px;right:3px;height:calc(var(--h)/2 - 3px);border-radius:7px;border:1.5px dashed var(--blue);color:var(--blue);font-size:13px;padding:0 8px;pointer-events:none;display:flex;align-items:center}
+.line{position:absolute;left:0;right:0;height:2px;background:var(--red);pointer-events:none;z-index:2}
+
+.block{position:absolute;border-radius:8px;background:var(--due);color:var(--dueink);overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:13px;line-height:17px;z-index:1}
+.block.paid{background:var(--paid);color:var(--paidink)}
+.block:has(.open:focus-visible){outline:3px solid var(--blue);z-index:3}
+.open{position:absolute;inset:0;width:100%;border:0;background:none;padding:5px 32px 4px 8px;text-align:left;cursor:grab;display:flex;flex-direction:column;justify-content:flex-start;line-height:17px;outline:0}
+.open span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.open .wide{margin-right:-26px}
+.open .nm{font-weight:600;font-size:14px}
+.pay{position:absolute;top:0;right:0;width:32px;height:30px;border:0;background:none;padding:0;display:grid;place-items:start center}
+.pay svg{margin-top:4px;width:18px;height:18px;border-radius:6px;border:1.5px solid currentColor;stroke:none;fill:none}
+.paid .pay svg{background:var(--blue);border-color:var(--blue);stroke:var(--onblue);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.lift{opacity:.35}
+.ghost{z-index:4;pointer-events:none;box-shadow:0 8px 22px #0b153d55;outline:2px solid var(--blue);padding:5px 8px}
+.ghost b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dragging,.dragging *{cursor:grabbing!important}
+
+footer{border-top:1px solid var(--rule);padding:6px 20px;font-size:13px;color:var(--soft);display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center}
+footer button{border:0;background:none;color:var(--blue);text-decoration:underline;padding:4px 0}
+
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding:22px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 20px 60px #0b153d66}
+dialog::backdrop{background:#0b153d77}
+h2{margin:0 0 14px;font-size:22px;line-height:1.2;font-weight:600}
+form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+label{grid-column:span 3;font-size:14px;color:var(--soft)}
+.full{grid-column:1/-1}.third{grid-column:span 2}
+input:not([type=checkbox]),select{display:block;width:100%;height:44px;margin-top:3px;border:1px solid light-dark(#9aa7d0,#4a588f);border-radius:9px;padding:0 10px;background:var(--bg);color:var(--ink);font-size:16px}
+.check{display:flex;gap:12px;align-items:center;min-height:44px;color:var(--ink);font-size:16px;cursor:pointer}
+.check small{display:block;color:var(--soft);font-size:13px;line-height:1.35}
+.check input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--blue)}
+#err{margin:0;color:var(--red);font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#del{margin-right:auto}
+#ask{border-top:1px solid var(--rule);padding-top:12px}
+#ask p{margin:0 0 8px}
+
+#toast{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:20;background:light-dark(#16204a,#eef1ff);color:light-dark(#fff,#10152a);border-radius:12px;padding:6px 8px 6px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:max-content;max-width:calc(100vw - 24px);font-size:15px}
+#toast button{border:0;background:none;color:light-dark(#ffe36b,#2347c5);font-weight:600;min-height:40px;padding:0 8px}
+#toast button:focus-visible{outline-color:currentColor}
+@media(max-width:600px){header{padding:12px 14px 10px}h1{flex-basis:100%}nav{flex:1}nav .btn{padding:0 12px}.sum{font-size:14px;gap:2px 14px}footer{padding:4px 14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title" aria-live="polite">This week</h1>
+  <nav aria-label="Change week">
+    <button class="btn" id="prev" aria-label="Previous week">←</button>
+    <button class="btn" id="today">This week</button>
+    <button class="btn" id="next" aria-label="Next week">→</button>
+  </nav>
+  <button class="btn main" id="add">Add tutoring</button>
+  <p class="sum" id="sum"></p>
+</header>
+<div id="scroll"><div id="grid"></div></div>
+<footer><span>Trial with made-up students, kept only in this browser.</span><button id="reset">Restore the examples</button></footer>
+
+<dialog id="dlg" aria-labelledby="dt">
+  <h2 id="dt">Add tutoring</h2>
+  <form id="form" autocomplete="off" novalidate>
+    <label class="full">Student name<input id="f-name" list="students" maxlength="60"></label>
+    <datalist id="students"></datalist>
+    <label>School year<select id="f-year"></select></label>
+    <label>Price (€)<input id="f-price" inputmode="decimal" maxlength="8"></label>
+    <label class="full">Phone number (optional)<input id="f-phone" type="tel" maxlength="24"></label>
+    <label class="third">Day<select id="f-day"></select></label>
+    <label class="third">Starts at<select id="f-start"></select></label>
+    <label class="third">Length<select id="f-dur"></select></label>
+    <label class="full check"><input type="checkbox" id="f-paid"><span>Paid</span></label>
+    <label class="full check"><input type="checkbox" id="f-repeat"><span>Repeat next week<small id="rephint"></small></span></label>
+    <p class="full" id="err" role="alert" hidden></p>
+    <div class="full acts" id="acts">
+      <button type="button" class="btn danger" id="del">Remove</button>
+      <button type="button" class="btn" id="cancel">Cancel</button>
+      <button class="btn main" id="save">Save</button>
+    </div>
+    <div class="full" id="ask" hidden>
+      <p>This tutoring repeats. Which ones should be removed?</p>
+      <div class="acts">
+        <button type="button" class="btn" id="keep">Keep it</button>
+        <button type="button" class="btn danger" id="delone">Only this week</button>
+        <button type="button" class="btn danger" id="delall">This and following weeks</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const OPEN=8*60,CLOSE=22*60,STEP=30,HOUR=64,KEY='tutoring-trial-v1';
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const YEARS=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th','11th','12th'].map(y=>y+' year').concat('University','Other');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const eur=n=>'€'+(n%1?n.toFixed(2):n);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* Dates: a week is named by its Monday, as a local yyyy-mm-dd string. */
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const plus=(w,n)=>{const[y,m,d]=w.split('-').map(Number);return new Date(y,m-1,d+n)};
+const shift=(w,n)=>iso(plus(w,n*7));
+const thisWeek=()=>{const d=new Date();return iso(new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7))};
+
+/* Records: one per tutoring per week. `s` links the weeks of a repeating tutoring.
+   A record with `repeat` shows up in every later week until the next record of the same `s`.
+   `gone` marks a week in which a repeating tutoring was removed. */
+let recs=[],week=thisWeek();
+const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return Array.isArray(v)?v:null}catch{return null}};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(recs))}catch{}};
+const rec=(s,w)=>recs.find(r=>r.s===s&&r.w===w);
+const put=o=>{recs=recs.filter(r=>!(r.s===o.s&&r.w===o.w));recs.push(o)};
+const series=()=>[...new Set(recs.map(r=>r.s))];
+function at(s,w){
+  let r=null;
+  for(const x of recs)if(x.s===s&&x.w<=w&&(!r||x.w>r.w))r=x;
+  if(!r)return null;
+  if(r.w===w)return r.gone?null:r;
+  return r.repeat?{...r,w,paid:false,gone:false}:null;
+}
+const inWeek=w=>series().map(s=>at(s,w)).filter(Boolean);
+/* Weeks up to the current one become fixed records, so later edits never rewrite the past. */
+function settle(){
+  const now=thisWeek();let n=0;
+  for(const s of series()){
+    let w=recs.filter(r=>r.s===s).map(r=>r.w).sort()[0];
+    for(;w<=now;w=shift(w,1))if(!rec(s,w)){const o=at(s,w);if(o){put(o);n++}}
+  }
+  if(n)store();
+}
+function samples(){
+  const now=thisWeek(),last=shift(now,-1);
+  const b=(name,year,price,phone,day,start,dur,repeat=true,w=shift(now,-3))=>({s:uid(),w,name,year,price,phone,day,start:start*60,dur,paid:false,repeat});
+  recs=[b('Marta Reis','9th year',15,'555 010 142',0,16,60),b('Tomás Leal','11th year',20,'555 010 187',0,17.5,90),
+    b('Inês Prata','6th year',12.5,'',1,15,60),b('Rui Falcão','12th year',20,'555 010 113',2,18,90),
+    b('Marta Reis','9th year',15,'555 010 142',3,16,60),b('Clara Nobre','8th year',15,'555 010 169',3,17.5,60),
+    b('Duarte Lima','10th year',18,'',4,15.5,60),b('Sofia Vale','12th year',25,'555 010 126',5,10,120,false,now)];
+  settle();
+  for(const r of recs)r.paid=r.w<now?!(r.w===last&&r.name==='Clara Nobre'):r.day===0;
+  store();
+}
+
+/* Undo and messages */
+let before=null,timer=0;
+const mark=()=>{before=JSON.stringify(recs)};
+const hide=()=>{$('toast').hidden=true;clearTimeout(timer)};
+function undo(){if(!before)return;recs=JSON.parse(before);before=null;store();hide();render()}
+function toast(msg,extra){
+  const t=$('toast');t.textContent='';t.append(msg);
+  for(const[label,fn]of[...(extra?[extra]:[]),['Undo',undo]]){const b=document.createElement('button');b.textContent=label;b.onclick=fn;t.append(b)}
+  t.hidden=false;clearTimeout(timer);timer=setTimeout(hide,9000);
+}
+/* Save a changed tutoring. Later weeks follow it unless they have their own record. */
+function commit(old,o,msg){
+  mark();
+  const nw=shift(o.w,1),follows=old&&old.repeat&&o.repeat&&!rec(o.s,nw);
+  put(o);
+  if(old&&old.repeat&&!o.repeat&&o.w>=thisWeek()){
+    recs=recs.filter(r=>!(r.s===o.s&&r.w>o.w&&!r.paid));
+    recs.forEach(r=>{if(r.s===o.s&&r.w>o.w)r.repeat=false});
+  }
+  store();render();
+  const changed=old&&['name','year','price','phone','day','start','dur'].some(k=>old[k]!==o[k]);
+  if(follows&&changed)toast(msg+' Following weeks too.',['Only this week',()=>{put({...old,w:nw,paid:false});store();render();toast(msg+' Only this week.')}]);
+  else toast(msg);
+}
+
+/* Drawing */
+const y=m=>(m-OPEN)/60*HOUR;
+function lanes(list){ /* overlapping tutorings sit side by side */
+  list.sort((a,b)=>a.start-b.start||b.dur-a.dur);
+  const out=[];let group=[],end=0;
+  const flush=()=>{const n=Math.max(0,...group.map(g=>g.lane+1));group.forEach(g=>{g.n=n});out.push(...group);group=[];end=0};
+  for(const o of list){
+    if(o.start>=end)flush();
+    let lane=0;while(group.some(g=>g.lane===lane&&g.o.start+g.o.dur>o.start))lane++;
+    group.push({o,lane});end=Math.max(end,o.start+o.dur);
+  }
+  flush();return out;
+}
+function blockHTML({o,lane,n}){
+  const info=[`${eur(o.price)} · ${o.year}`,...(o.phone?[o.phone]:[])];
+  const lines=[...info,hm(o.start)+'–'+hm(o.start+o.dur)].slice(0,o.dur<60?0:o.dur<90?2:3);
+  const all=esc(`${o.name}, ${DAYS[o.day]} ${hm(o.start)} to ${hm(o.start+o.dur)}, ${info.join(', ')}, ${o.paid?'paid':'not paid'}`);
+  return `<div class="block${o.paid?' paid':''}" data-s="${esc(o.s)}" style="top:${y(o.start)+1}px;height:${o.dur/60*HOUR-3}px;left:calc(${lane/n*100}% + 3px);width:calc(${100/n}% - 6px)">
+<button class="open" title="${all}" aria-label="${all}"><span class="nm">${esc(o.name)}</span>${lines.map(l=>`<span class="wide">${esc(l)}</span>`).join('')}</button>
+<button class="pay" role="checkbox" aria-checked="${!!o.paid}" aria-label="${esc(o.name)} paid" title="${o.paid?'Paid':'Mark as paid'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>`;
+}
+function render(){
+  settle();
+  const list=inWeek(week),a=plus(week,0),z=plus(week,6),f=(d,o)=>d.toLocaleDateString('en-GB',o);
+  const month=innerWidth<=600?'short':'long',sameY=a.getFullYear()===z.getFullYear(),sameM=a.getMonth()===z.getMonth();
+  $('title').textContent=f(a,{day:'numeric',...(sameM?{}:{month}),...(sameY?{}:{year:'numeric'})})+' – '+f(z,{day:'numeric',month,year:'numeric'});
+  $('today').disabled=week===thisWeek();
+  const total=p=>eur(list.filter(o=>o.paid===p).reduce((t,o)=>t+o.price,0));
+  $('sum').innerHTML=list.length?`<span><b>${list.length}</b> tutoring${list.length>1?'s':''}</span><span><i style="background:var(--paid)"></i><b>${total(true)}</b> paid</span><span><i style="background:var(--due)"></i><b>${total(false)}</b> not paid yet</span>`:'<span>No tutorings this week. Click a time slot to add one.</span>';
+  const t=iso(new Date());
+  let h='<div class="head corner"></div>',c='',g='<div class="times">';
+  DAYS.forEach((d,i)=>{const dt=plus(week,i),n=iso(dt)===t?' now':'';
+    h+=`<div class="head${n}">${d.slice(0,3)}<b>${dt.getDate()}</b></div>`;
+    c+=`<div class="col${n}" data-day="${i}">${lanes(list.filter(o=>o.day===i)).map(blockHTML).join('')}</div>`});
+  for(let m=OPEN;m<CLOSE;m+=60)g+=`<span style="top:${y(m)}px">${hm(m)}</span>`;
+  $('grid').innerHTML=h+g+'</div>'+c;
+  clock();
+}
+function clock(){
+  document.querySelector('.line')?.remove();
+  const d=new Date(),m=d.getHours()*60+d.getMinutes(),col=document.querySelector('.col.now');
+  if(!col||m<OPEN||m>CLOSE)return;
+  const l=document.createElement('div');l.className='line';l.style.top=y(m)+'px';col.append(l);
+}
+function frame(){ /* bring today and the first tutoring into view */
+  const all=inWeek(week),col=document.querySelector('.col.now')||document.querySelector('.col'),day=all.filter(o=>o.day===+col.dataset.day);
+  const list=innerWidth<=600&&day.length?day:all; /* a phone shows about three days, so start from today */
+  $('scroll').scrollTop=list.length?Math.max(0,y(Math.min(...list.map(o=>o.start)))-HOUR/2):y(14*60);
+  $('scroll').scrollLeft=col.offsetLeft-60;
+}
+function go(w){week=w;hide();render()}
+
+/* Add and edit form */
+const F=['name','year','price','phone','day','start','dur','paid','repeat'];
+let edit=null; /* {old, s, w} while the form is open */
+const opts=(id,list)=>{$(id).innerHTML=list.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')};
+opts('f-year',YEARS.map(v=>[v,v]));
+opts('f-day',DAYS.map((d,i)=>[i,d.slice(0,3)]));
+opts('f-start',Array.from({length:(CLOSE-OPEN)/STEP},(_,i)=>[OPEN+i*STEP,hm(OPEN+i*STEP)]));
+opts('f-dur',[30,60,90,120,150,180].map(m=>[m,m<60?m+' min':(m/60|0)+' h'+(m%60?' 30':'')]));
+const known=()=>{const m=new Map();[...recs].sort((a,b)=>a.w<b.w?-1:1).forEach(r=>m.set(r.name.toLowerCase(),r));return m};
+function openForm(old,v){
+  edit={old,s:old?old.s:uid(),w:week};
+  $('dt').textContent=old?'Edit tutoring':'Add tutoring';
+  const o={name:'',year:'9th year',price:'',phone:'',day:0,start:15*60,dur:60,paid:false,repeat:false,...old,...v};
+  for(const k of F){const e=$('f-'+k);if(e.type==='checkbox')e.checked=!!o[k];else e.value=o[k]}
+  const locked=!!old&&week<thisWeek()&&recs.some(r=>r.s===old.s&&r.w>week);
+  $('f-repeat').disabled=locked;
+  $('rephint').textContent=locked?'This week has passed. Change it from the current week.':'Comes back every week, not paid, until you switch this off.';
+  $('students').innerHTML=[...known().values()].map(r=>`<option value="${esc(r.name)}">`).join('');
+  $('del').hidden=!old;$('acts').hidden=false;$('ask').hidden=true;$('err').hidden=true;
+  $('dlg').showModal();
+  if(old)$('save').focus({preventScroll:true});else $('f-name').focus();
+}
+$('f-name').addEventListener('change',()=>{ /* a known student fills in the rest */
+  const r=edit&&!edit.old&&known().get($('f-name').value.trim().toLowerCase());
+  if(r){$('f-year').value=r.year;$('f-price').value=r.price;$('f-phone').value=r.phone}
+});
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const fail=(m,id)=>{$('err').textContent=m;$('err').hidden=false;$(id).focus()};
+  const name=$('f-name').value.trim(),raw=$('f-price').value.replace('€','').replace(',','.').trim(),start=+$('f-start').value,dur=+$('f-dur').value;
+  if(!name)return fail('Write the student’s name.','f-name');
+  if(!/^\d+(\.\d{1,2})?$/.test(raw))return fail('Write the price as a number, such as 15 or 12.50.','f-price');
+  if(start+dur>CLOSE)return fail('This would end after 22:00. Choose an earlier start or a shorter length.','f-start');
+  const{old,s,w}=edit;
+  const o={s,w,name,year:$('f-year').value,price:+raw,phone:$('f-phone').value.trim(),day:+$('f-day').value,start,dur,paid:$('f-paid').checked,repeat:$('f-repeat').checked};
+  $('dlg').close();
+  commit(old,o,old?'Saved.':'Tutoring added.');
+});
+function remove(all){
+  const o=edit.old;$('dlg').close();mark();
+  if(all)recs=recs.filter(r=>!(r.s===o.s&&r.w>o.w));
+  put({...o,paid:false,gone:true,repeat:all?false:o.repeat});
+  store();render();toast('Tutoring removed.');
+}
+$('del').onclick=()=>{
+  const o=edit.old;
+  if(!o.repeat||o.w<thisWeek())return remove(false);
+  $('acts').hidden=true;$('ask').hidden=false;$('keep').focus();$('ask').scrollIntoView({block:'nearest'});
+};
+$('delone').onclick=()=>remove(false);
+$('delall').onclick=()=>remove(true);
+$('keep').onclick=()=>{$('ask').hidden=true;$('acts').hidden=false};
+$('cancel').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('close',()=>{edit=null});
+
+/* Clicking and hovering the timetable */
+const grid=$('grid'),slot=document.createElement('div');slot.className='slot';
+let skip=false,drag=null;
+const slotAt=(col,cy)=>Math.min(CLOSE-STEP,Math.max(OPEN,OPEN+Math.floor((cy-col.getBoundingClientRect().top)/(HOUR/2))*STEP));
+grid.addEventListener('click',e=>{
+  if(skip){skip=false;return}
+  const b=e.target.closest('.block'),col=e.target.closest('.col');
+  if(b){
+    const o=at(b.dataset.s,week);if(!o)return;
+    if(!e.target.closest('.pay'))return openForm(o);
+    commit(o,{...o,paid:!o.paid},o.name+(o.paid?': not paid.':': paid.'));
+    [...document.querySelectorAll('.block')].find(x=>x.dataset.s===o.s)?.querySelector('.pay').focus({preventScroll:true});
+  }else if(col){const start=slotAt(col,e.clientY);openForm(null,{day:+col.dataset.day,start,dur:Math.min(60,CLOSE-start)})}
+});
+grid.addEventListener('pointermove',e=>{
+  const col=e.target.closest('.col');
+  if(e.pointerType!=='mouse'||drag||!col||e.target.closest('.block'))return slot.remove();
+  const m=slotAt(col,e.clientY);slot.textContent='+ '+hm(m);slot.style.top=y(m)+1+'px';
+  if(slot.parentNode!==col)col.append(slot);
+});
+grid.addEventListener('pointerleave',()=>slot.remove());
+
+/* Dragging: straight away with a mouse, after a short hold by touch so that scrolling still works */
+grid.addEventListener('pointerdown',e=>{
+  skip=false;
+  const b=e.target.closest('.block');
+  if(!b||e.button||drag||e.target.closest('.pay'))return;
+  const o=at(b.dataset.s,week);if(!o)return;
+  drag={o,b,id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,grab:e.clientY-b.getBoundingClientRect().top,on:false,touch:e.pointerType!=='mouse'};
+  if(drag.touch)drag.hold=setTimeout(lift,280);
+});
+function lift(){
+  if(!drag)return;
+  drag.on=true;slot.remove();hide();drag.b.classList.add('lift');document.body.classList.add('dragging');
+  const g=drag.ghost=document.createElement('div');g.className='block ghost'+(drag.o.paid?' paid':'');
+  g.style.cssText=`left:3px;right:3px;height:${drag.o.dur/60*HOUR-3}px`;
+  aim();requestAnimationFrame(edge);
+}
+function aim(){
+  const cols=[...document.querySelectorAll('.col')],{o,ghost}=drag;
+  let i=cols.findIndex(c=>drag.x<c.getBoundingClientRect().right);if(i<0)i=6;
+  const top=cols[i].getBoundingClientRect().top;
+  drag.day=i;drag.start=Math.min(CLOSE-o.dur,Math.max(OPEN,OPEN+Math.round((drag.y-drag.grab-top)/(HOUR/2))*STEP));
+  ghost.innerHTML=`<b>${esc(o.name)}</b>${hm(drag.start)}–${hm(drag.start+o.dur)}`;
+  ghost.style.top=y(drag.start)+1+'px';if(ghost.parentNode!==cols[i])cols[i].append(ghost);
+}
+function edge(){ /* scroll when the block is held near an edge */
+  if(!drag?.on)return;
+  const s=$('scroll'),r=s.getBoundingClientRect(),v=(p,a,b)=>p<a?-8:p>b?8:0;
+  const dx=v(drag.x,r.left+76,r.right-24),dy=v(drag.y,r.top+76,r.bottom-28);
+  if(dx||dy){s.scrollBy(dx,dy);aim()}
+  requestAnimationFrame(edge);
+}
+function drop(save){
+  const d=drag;drag=null;
+  if(!d)return;
+  clearTimeout(d.hold);
+  if(!d.on)return;
+  document.body.classList.remove('dragging');d.ghost.remove();d.b.classList.remove('lift');
+  skip=true;setTimeout(()=>{skip=false},60);
+  if(save&&(d.day!==d.o.day||d.start!==d.o.start))commit(d.o,{...d.o,day:d.day,start:d.start},`Moved to ${DAYS[d.day]} ${hm(d.start)}.`);
+}
+addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  drag.x=e.clientX;drag.y=e.clientY;
+  const far=Math.hypot(drag.x-drag.x0,drag.y-drag.y0);
+  if(drag.on)aim();else if(drag.touch){if(far>9)drop()}else if(far>4)lift();
+});
+addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)drop(true)});
+addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)drop()});
+addEventListener('touchmove',e=>{if(drag?.on)e.preventDefault()},{passive:false});
+grid.addEventListener('contextmenu',e=>{if(drag&&e.target.closest('.block'))e.preventDefault()});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape')drop();
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!$('dlg').open&&before){e.preventDefault();undo()}
+});
+
+$('prev').onclick=()=>go(shift(week,-1));
+$('next').onclick=()=>go(shift(week,1));
+$('today').onclick=()=>{go(thisWeek());frame()};
+$('add').onclick=()=>openForm(null,{day:week===thisWeek()?(new Date().getDay()+6)%7:0});
+$('reset').onclick=()=>{mark();samples();week=thisWeek();render();frame();toast('Examples restored.')};
+setInterval(()=>{if(!drag)clock()},60000);
+matchMedia('(max-width:600px)').addEventListener('change',()=>{if(!drag)render()});
+
+/* Start, keeping the open week and form if the page updates itself */
+const hot=window.claude?.hot;
+function start(d){
+  recs=load()||[];if(!load())samples();
+  if(d?.week)week=d.week;
+  render();frame();
+  if(d?.form)openForm(d.s?at(d.s,week):null,d.form);
+}
+hot?.snapshot?.(()=>({week,...(edit?{s:edit.old?.s,form:Object.fromEntries(F.map(k=>{const e=$('f-'+k);return[k,e.type==='checkbox'?e.checked:e.value]}))}:{})}));
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body>
+</html>
